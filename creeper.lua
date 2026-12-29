@@ -524,7 +524,11 @@ function CreeperHub:CreateWindow(opts)
 		Main.Visible = true
 	end)
 
+	local cleanupCallbacks = {}
 	local function destroy()
+		for _, fn in ipairs(cleanupCallbacks) do
+			pcall(fn)
+		end
 		if statsConn then statsConn:Disconnect() end
 		if inputConn then inputConn:Disconnect() end
 		ScreenGui:Destroy()
@@ -535,6 +539,12 @@ function CreeperHub:CreateWindow(opts)
 	local tabCount = 0
 
 	local Window = {}
+
+	function Window:OnClose(fn)
+		if type(fn) == "function" then
+			table.insert(cleanupCallbacks, fn)
+		end
+	end
 
 	function Window:SelectTab(name)
 		for tabName, data in pairs(TabData) do
@@ -563,6 +573,10 @@ function CreeperHub:CreateWindow(opts)
 			addCorner(card, 6)
 			addStroke(card, Theme.StrokeMid, 1.5)
 			return card
+		end
+
+		function containerObj:CreateCustomCard(height)
+			return createCard(targetParent, height or 140)
 		end
 
 		function containerObj:CreateSection(title)
@@ -1512,6 +1526,41 @@ function CreeperHub:CreateWindow(opts)
 			Window:SelectTab(name)
 		end
 		return Tab
+	end
+
+	-- Import and attach universal settings.lua tab
+	-- Accepts either a raw GitHub URL string or a table/function module
+	function Window:LoadSettings(source)
+		local url = source
+			or opts.SettingsUrl
+			or "https://raw.githubusercontent.com/vikrantsudo/XyronUI/main/settings.lua"
+
+		local ok, mod = pcall(function()
+			if type(url) == "string" then
+				return loadstring(game:HttpGet(url))()
+			elseif type(url) == "table" or type(url) == "function" then
+				return url
+			end
+		end)
+
+		if not ok or not mod then
+			warn("[CreeperHub] Failed to load settings module:", mod)
+			return nil
+		end
+
+		if type(mod) == "function" then
+			return mod(Window, CreeperHub)
+		elseif type(mod) == "table" and type(mod.Attach) == "function" then
+			return mod.Attach(Window, CreeperHub)
+		end
+		return nil
+	end
+
+	-- Auto-load Settings tab if opts.AutoSettings or opts.SettingsUrl is provided
+	if opts.AutoSettings or opts.SettingsUrl then
+		task.defer(function()
+			Window:LoadSettings(opts.SettingsUrl)
+		end)
 	end
 
 	return Window
