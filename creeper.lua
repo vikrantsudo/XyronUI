@@ -724,6 +724,168 @@ function CreeperHub:CreateWindow(opts)
 			return card
 		end
 
+		function containerObj:CreateActionButton(labelText, opts, callback)
+			-- Allow calling as CreateActionButton("Text", callback)
+			if type(opts) == "function" then
+				callback = opts
+				opts = {}
+			end
+			opts = opts or {}
+
+			local isPrimary = opts.Style == "primary" -- "primary" (light) or default (dark stud)
+			local isDisabled = opts.Disabled == true
+			local iconUrl = resolveIcon(opts.Icon)
+
+			local btn = Instance.new("TextButton")
+			btn.Name = "ActionButton"
+			btn.Size = UDim2.new(1, -4, 0, opts.Height or 40)
+			btn.BackgroundColor3 = isPrimary and Theme.CubeOn or Theme.CardAlt
+			btn.BorderSizePixel = 0
+			btn.Text = ""
+			btn.AutoButtonColor = false
+			btn.ClipsDescendants = true
+			btn.ZIndex = 7
+			btn.Parent = targetParent
+			addCorner(btn, 6)
+
+			local idleStrokeColor = isPrimary and Theme.Stroke or Theme.Silver
+			local stroke = addStroke(btn, isDisabled and Theme.StrokeMid or idleStrokeColor, isPrimary and 2 or 1.5)
+			local studs = addStuds(btn, isPrimary and 0.94 or 0.90, 18)
+			studs.ImageColor3 = isPrimary and Theme.KnobOn or Theme.Silver
+
+			local hasIcon = (iconUrl ~= "")
+			if hasIcon then
+				local iconImg = Instance.new("ImageLabel")
+				iconImg.Size = UDim2.fromOffset(20, 20)
+				iconImg.Position = UDim2.new(0, 12, 0.5, -10)
+				iconImg.BackgroundTransparency = 1
+				iconImg.ScaleType = Enum.ScaleType.Fit
+				iconImg.ImageColor3 = isPrimary and Theme.KnobOn or Theme.White
+				iconImg.ZIndex = 9
+				iconImg.Parent = btn
+				bindIconFallback(iconImg, nil, iconUrl)
+			end
+
+			local textColor = isPrimary and Theme.KnobOn or Theme.White
+			local lbl = makeLabel(
+				btn,
+				string.upper(labelText or "BUTTON"),
+				UDim2.new(1, hasIcon and -44 or -20, 1, 0),
+				UDim2.fromOffset(hasIcon and 38 or 10, 1),
+				13,
+				isDisabled and Theme.Muted or textColor,
+				Enum.TextXAlignment.Center
+			)
+
+			local function refreshVisual(hover)
+				if isDisabled then
+					btn.BackgroundColor3 = Theme.TabIdle
+					stroke.Color = Theme.StrokeMid
+					lbl.TextColor3 = Theme.Muted
+					return
+				end
+				if isPrimary then
+					tween(btn, { BackgroundColor3 = hover and Theme.White or Theme.CubeOn }, 0.1)
+					tween(stroke, { Color = Theme.Stroke }, 0.1)
+				else
+					tween(btn, { BackgroundColor3 = hover and Theme.TabActive or Theme.CardAlt }, 0.1)
+					tween(stroke, { Color = hover and Theme.White or Theme.Silver }, 0.1)
+				end
+				lbl.TextColor3 = textColor
+			end
+
+			btn.MouseEnter:Connect(function() refreshVisual(true) end)
+			btn.MouseLeave:Connect(function() refreshVisual(false) end)
+
+			btn.Activated:Connect(function()
+				if isDisabled then return end
+				tween(btn, { BackgroundColor3 = isPrimary and Theme.Silver or Theme.TabIdle }, 0.06)
+				task.delay(0.12, function()
+					if btn.Parent then refreshVisual(false) end
+				end)
+				if callback then callback() end
+			end)
+
+			return {
+				Button = btn,
+				SetText = function(_, newText)
+					lbl.Text = string.upper(tostring(newText))
+				end,
+				SetDisabled = function(_, state)
+					isDisabled = (state == true)
+					refreshVisual(false)
+				end,
+			}
+		end
+
+		function containerObj:CreateButtonGroup(buttons)
+			-- buttons = { { Text = "START", Style = "primary", Callback = fn }, { Text = "STOP", Callback = fn } }
+			local row = Instance.new("Frame")
+			row.Size = UDim2.new(1, -4, 0, 38)
+			row.BackgroundTransparency = 1
+			row.ZIndex = 7
+			row.Parent = targetParent
+
+			local layout = Instance.new("UIListLayout")
+			layout.FillDirection = Enum.FillDirection.Horizontal
+			layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+			layout.Padding = UDim.new(0, 6)
+			layout.SortOrder = Enum.SortOrder.LayoutOrder
+			layout.Parent = row
+
+			local count = math.max(#buttons, 1)
+			local refs = {}
+
+			for i, info in ipairs(buttons) do
+				local isPrimary = info.Style == "primary"
+				local b = Instance.new("TextButton")
+				b.Size = UDim2.new(1 / count, -math.floor((6 * (count - 1)) / count), 1, 0)
+				b.BackgroundColor3 = isPrimary and Theme.CubeOn or Theme.CardAlt
+				b.Text = ""
+				b.AutoButtonColor = false
+				b.LayoutOrder = i
+				b.ClipsDescendants = true
+				b.ZIndex = 8
+				b.Parent = row
+				addCorner(b, 6)
+				local s = addStroke(b, isPrimary and Theme.Stroke or Theme.Silver, isPrimary and 2 or 1.4)
+				local st = addStuds(b, isPrimary and 0.94 or 0.90, 18)
+				st.ImageColor3 = isPrimary and Theme.KnobOn or Theme.Silver
+
+				local lbl = makeLabel(
+					b,
+					string.upper(info.Text or ("BTN " .. i)),
+					UDim2.fromScale(1, 1),
+					UDim2.fromOffset(0, 1),
+					12,
+					isPrimary and Theme.KnobOn or Theme.White,
+					Enum.TextXAlignment.Center
+				)
+
+				b.MouseEnter:Connect(function()
+					tween(b, { BackgroundColor3 = isPrimary and Theme.White or Theme.TabActive }, 0.1)
+					if not isPrimary then tween(s, { Color = Theme.White }, 0.1) end
+				end)
+				b.MouseLeave:Connect(function()
+					tween(b, { BackgroundColor3 = isPrimary and Theme.CubeOn or Theme.CardAlt }, 0.1)
+					if not isPrimary then tween(s, { Color = Theme.Silver }, 0.1) end
+				end)
+				b.Activated:Connect(function()
+					tween(b, { BackgroundColor3 = isPrimary and Theme.Silver or Theme.TabIdle }, 0.06)
+					task.delay(0.12, function()
+						if b.Parent then
+							tween(b, { BackgroundColor3 = isPrimary and Theme.CubeOn or Theme.CardAlt }, 0.12)
+						end
+					end)
+					if info.Callback then info.Callback() end
+				end)
+
+				refs[i] = { Button = b, Label = lbl }
+			end
+
+			return refs
+		end
+
 		function containerObj:CreateSlider(labelText, minVal, maxVal, defaultVal, callback)
 			local val = math.clamp(defaultVal or minVal, minVal, maxVal)
 			local card = createCard(targetParent, 54)
