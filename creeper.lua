@@ -24,6 +24,7 @@ CreeperHub.Icons = {
 	Home     = "rbxthumb://type=Asset&id=82169681704864&w=150&h=150",
 	Visuals  = "rbxthumb://type=Asset&id=125470611914082&w=150&h=150",
 	Player   = "rbxthumb://type=Asset&id=111889253520306&w=150&h=150",
+ Egg      = "rbxthumb://type=Asset&id=138680189887279&w=150&h=150",
 }
 
 local function resolveIcon(iconKeyOrUrl)
